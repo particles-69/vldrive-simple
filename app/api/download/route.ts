@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
     // Rate limiting
     const rateLimit = await checkRateLimit(request, '/api/download', {
       windowMs: 15 * 60 * 1000,
-      max: 50,
+      max: 100,
     })
 
     if (!rateLimit.allowed) {
@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
         {
           status: 429,
           headers: {
-            'X-RateLimit-Limit': '50',
+            'X-RateLimit-Limit': '100',
             'X-RateLimit-Remaining': rateLimit.remaining.toString(),
             'X-RateLimit-Reset': rateLimit.resetAt.toISOString(),
           },
@@ -51,94 +51,62 @@ export async function GET(request: NextRequest) {
     // Get file metadata
     const metadata = await getDriveFileMetadata(fileId)
     if (!metadata) {
-      return NextResponse.json(
-        { error: 'File not found or not accessible' },
-        { status: 404 }
-      )
+      // FALLBACK 1: Try direct download URL
+      const directUrl = `https://drive.google.com/uc?export=download&id=${fileId}`
+      return NextResponse.redirect(directUrl)
     }
 
-    const drive = google.drive({ version: 'v3', auth: API_KEY })
+    try {
+      const drive = google.drive({ version: 'v3', auth: API_KEY })
 
-    let downloadStream: any
-    let contentType = metadata.mimeType
-    let fileName = metadata.name
+      // Check if it's a Google Workspace file
+      if (isGoogleWorkspaceFile(metadata.mimeType)) {
+        const exportMimeType = EXPORT_MIME_TYPES[metadata.mimeType]
+        if (!exportMimeType) {
+          // FALLBACK 2: Redirect to Google Drive export
+          const exportUrl = `https://docs.google.com/document/d/${fileId}/export?format=pdf`
+          return NextResponse.redirect(exportUrl)
+        }
 
-    // Handle Google Workspace files (need export)
-    if (isGoogleWorkspaceFile(metadata.mimeType)) {
-      const exportMimeType = EXPORT_MIME_TYPES[metadata.mimeType]
-      if (!exportMimeType) {
-        return NextResponse.json(
-          { error: 'This file type cannot be downloaded directly' },
-          { status: 400 }
-        )
+        // Try to export - redirect instead of streaming
+        const exportUrl = `https://www.googleapis.com/drive/v3/files/${fileId}/export?mimeType=${encodeURIComponent(exportMimeType)}&key=${API_KEY}`
+        return NextResponse.redirect(exportUrl)
+      } else {
+        // Regular file - try multiple methods
+        try {
+          // METHOD 1: Try webContentLink first
+          if (metadata.webContentLink) {
+            return NextResponse.redirect(metadata.webContentLink)
+          }
+
+          // METHOD 2: Try API download - redirect
+          const apiUrl = `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media&key=${API_KEY}`
+          return NextResponse.redirect(apiUrl)
+        } catch (apiError) {
+          // FALLBACK 3: Direct Google Drive download URL
+          const fallbackUrl = `https://drive.google.com/uc?export=download&id=${fileId}&confirm=t`
+          return NextResponse.redirect(fallbackUrl)
+        }
       }
+    } catch (driveError: any) {
+      console.error('Drive API error:', driveError)
 
-      downloadStream = await drive.files.export(
-        {
-          fileId,
-          mimeType: exportMimeType,
-        },
-        { responseType: 'stream' }
-      )
-
-      contentType = exportMimeType
-
-      // Update filename extension based on export type
-      if (exportMimeType === 'application/pdf' && !fileName.endsWith('.pdf')) {
-        fileName += '.pdf'
-      } else if (exportMimeType.includes('spreadsheetml') && !fileName.endsWith('.xlsx')) {
-        fileName += '.xlsx'
-      } else if (exportMimeType.includes('presentationml') && !fileName.endsWith('.pptx')) {
-        fileName += '.pptx'
-      }
-    } else {
-      // Regular file download
-      downloadStream = await drive.files.get(
-        {
-          fileId,
-          alt: 'media',
-          supportsAllDrives: true,
-        },
-        { responseType: 'stream' }
-      )
+      // FALLBACK 4: Final fallback - Google Drive viewer with download
+      const finalFallback = `https://drive.google.com/file/d/${fileId}/view`
+      return NextResponse.redirect(finalFallback)
     }
-
-    // Create headers for download
-    const headers = new Headers()
-    headers.set('Content-Type', contentType)
-    headers.set('Content-Disposition', `attachment; filename="${encodeURIComponent(fileName)}"`)
-    headers.set('Cache-Control', 'public, max-age=3600')
-
-    if (metadata.size) {
-      headers.set('Content-Length', metadata.size.toString())
-    }
-
-    // Stream the file
-    const stream = downloadStream.data
-
-    return new NextResponse(stream, {
-      status: 200,
-      headers,
-    })
   } catch (error: any) {
     console.error('Download error:', error)
 
-    if (error.code === 403) {
-      return NextResponse.json(
-        { error: 'Access denied. File may not be publicly accessible.' },
-        { status: 403 }
-      )
-    }
-
-    if (error.code === 404) {
-      return NextResponse.json(
-        { error: 'File not found' },
-        { status: 404 }
-      )
+    // ULTIMATE FALLBACK: Return error with download link
+    const fileId = new URL(request.url).searchParams.get('fileId')
+    if (fileId) {
+      const emergencyUrl = `https://drive.google.com/uc?export=download&id=${fileId}`
+      return NextResponse.redirect(emergencyUrl)
     }
 
     return NextResponse.json(
-      { error: 'Failed to download file' },
+      { error: 'Download failed. Please try again.' },
       { status: 500 }
     )
   }
