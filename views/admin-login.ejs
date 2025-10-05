@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Login - VL Drive</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div class="login-page">
+        <div class="gradient-bg"></div>
+        <div class="login-container">
+            <a href="/" class="back-link">← Back to Home</a>
+            <div class="login-card">
+                <h1>Admin Access</h1>
+                <p>Sign in to manage your VL Drive</p>
+
+                <form action="/admin/login" method="POST">
+                    <div class="form-group">
+                        <label>Username</label>
+                        <input type="text" name="username" required autofocus>
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" name="password" required>
+                    </div>
+                    <% if (typeof error !== 'undefined') { %>
+                        <div class="error"><%= error %></div>
+                    <% } %>
+                    <button type="submit" class="btn-primary">Sign In →</button>
+                </form>
+
+                <div class="footer-text">
+                    Powered by <a href="https://veelscp.com" target="_blank">Veel Scenepacks</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

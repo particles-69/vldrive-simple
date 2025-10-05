@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - VL Drive</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div class="dashboard">
+        <div class="gradient-bg"></div>
+        <div class="container">
+            <div class="dashboard-header">
+                <h1>Admin Dashboard</h1>
+                <div class="actions">
+                    <button onclick="showCreateModal()" class="btn-primary">+ Create New</button>
+                    <a href="/admin/logout" class="btn-secondary">Logout</a>
+                </div>
+            </div>
+
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-value"><%= fileLinks.length %></div>
+                    <div class="stat-label">Total Links</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value"><%= fileLinks.reduce((sum, fl) => sum + fl.views, 0) %></div>
+                    <div class="stat-label">Total Views</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value"><%= fileLinks.reduce((sum, fl) => sum + fl.links.length, 0) %></div>
+                    <div class="stat-label">Total Files</div>
+                </div>
+            </div>
+
+            <div class="file-links">
+                <% if (fileLinks.length === 0) { %>
+                    <p class="empty-state">No file links yet. Create your first one!</p>
+                <% } else { %>
+                    <% fileLinks.forEach(link => { %>
+                        <div class="file-link-card">
+                            <div class="file-link-info">
+                                <h3><%= link.title %></h3>
+                                <p><%= link.description || '' %></p>
+                                <div class="file-link-meta">
+                                    <span><%= link.links.length %> files</span>
+                                    <span>•</span>
+                                    <span><%= link.views %> views</span>
+                                </div>
+                            </div>
+                            <div class="file-link-actions">
+                                <button onclick="copyLink('/share/<%= link.uniqueId %>')" class="btn-copy">Copy Link</button>
+                                <a href="/share/<%= link.uniqueId %>" target="_blank" class="btn-view">View</a>
+                                <button onclick="deleteLink('<%= link.uniqueId %>')" class="btn-delete">Delete</button>
+                            </div>
+                        </div>
+                    <% }) %>
+                <% } %>
+            </div>
+        </div>
+    </div>
+
+    <!-- Create Modal -->
+    <div id="createModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Create New File Link</h2>
+                <span class="close" onclick="hideCreateModal()">&times;</span>
+            </div>
+            <form onsubmit="createFileLink(event)">
+                <div class="form-group">
+                    <label>Title *</label>
+                    <input type="text" id="title" required>
+                </div>
+                <div class="form-group">
+                    <label>Description</label>
+                    <textarea id="description" rows="3"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>Files/Links *</label>
+                    <div id="linksContainer">
+                        <div class="link-input">
+                            <input type="text" placeholder="File name" class="link-name" required>
+                            <input type="url" placeholder="URL (Drive link or any URL)" class="link-url" required>
+                        </div>
+                    </div>
+                    <button type="button" onclick="addLinkInput()" class="btn-add">+ Add Another Link</button>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn-primary">Create</button>
+                    <button type="button" onclick="hideCreateModal()" class="btn-secondary">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/js/admin.js"></script>
+</body>
+</html>

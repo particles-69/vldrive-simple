@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= data.title %> - VL Drive</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div class="share-page">
+        <div class="gradient-bg"></div>
+        <div class="container">
+            <a href="/" class="back-link">← Back to VL Drive</a>
+
+            <div class="share-header">
+                <h1><%= data.title %></h1>
+                <% if (data.description) { %>
+                    <p><%= data.description %></p>
+                <% } %>
+                <div class="share-meta">
+                    <span>👁️ <%= data.views %> views</span>
+                    <span>•</span>
+                    <span><%= new Date(data.createdAt).toLocaleDateString() %></span>
+                </div>
+            </div>
+
+            <div class="files-grid">
+                <% data.links.forEach(link => { %>
+                    <div class="file-card">
+                        <div class="file-icon">📄</div>
+                        <div class="file-info">
+                            <h3><%= link.name %></h3>
+                            <% if (link.type === 'drive') { %>
+                                <span class="badge">Google Drive</span>
+                            <% } %>
+                        </div>
+                        <% if (link.type === 'drive') {
+                            const fileId = link.url.match(/\/d\/([^\/]+)/)?.[1] || link.url.match(/id=([^&]+)/)?.[1];
+                        %>
+                            <a href="/api/download/<%= fileId %>" class="btn-download" target="_blank">Download</a>
+                        <% } else { %>
+                            <a href="<%= link.url %>" class="btn-download" target="_blank">Download</a>
+                        <% } %>
+                    </div>
+                <% }) %>
+            </div>
+
+            <div class="footer-text">
+                Powered by <a href="https://veelscp.com" target="_blank">Veel Scenepacks</a>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
